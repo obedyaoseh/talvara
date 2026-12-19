@@ -3,19 +3,23 @@ export const SHARE_IMAGE = `${SITE_URL}/og-image.png`
 
 export const pageMeta = {
   '/': {
-    title: 'Talvara | Pre-assessed SDRs for B2B startups',
-    description:
-      'Managed SDRs deployed in 7 days, outbound live by day 12. Start with a 90-day pilot.',
+    title: 'Talvara | Outbound for UK security, facilities and building services companies',
+    description: 'Talvara | Outbound for UK security, facilities and building services companies',
   },
   '/how-it-works': {
-    title: 'How Talvara works | Five steps to live pipeline',
+    title: 'How Talvara works | From revenue plan to booked meetings',
     description:
-      'From open application to live client portal: the five steps behind every Talvara SDR.',
+      'Revenue plan, playbook, crew, launch and weekly reports: the five steps behind every Talvara SDR.',
+  },
+  '/revenue-plan': {
+    title: 'Get my revenue plan | Talvara',
+    description:
+      'Three short steps to a tailored outbound plan for your security, facilities or building services company.',
   },
   '/pricing': {
-    title: 'Talvara pricing | Four offers, from a 90-day pilot',
+    title: 'Get my revenue plan | Talvara',
     description:
-      'Direct hire, managed SDR, managed pod or a 90-day pilot. Prices and what each includes.',
+      'Three short steps to a tailored outbound plan for your security, facilities or building services company.',
   },
   '/about': {
     title: 'About Talvara | The team behind the platform',
