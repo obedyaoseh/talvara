@@ -1,14 +1,29 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Accordion, AccordionItem } from './components/ui/accordion'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Badge } from './components/ui/badge'
 import { Button } from './components/ui/button'
 import { Card } from './components/ui/card'
 import { Input } from './components/ui/input'
 import { Select } from './components/ui/select'
 import { Textarea } from './components/ui/textarea'
+import {
+  calculatePlan,
+  contractValueOptions,
+  defaultContractValue,
+  defaultGoal,
+  formatGBP,
+  goalOptions,
+  planPricing,
+  planTargets,
+  regionOptions,
+  sellerOptions,
+  serviceOptions,
+  signerOptions,
+} from './lib/revenuePlan'
 import './App.css'
 
 const CALENDLY_URL = 'https://calendly.com/talvara'
+const PLAN_URL = '/revenue-plan'
+const PLAN_CTA = 'Get my revenue plan'
 const CONTACT_EMAIL = 'enquiries@talvara.io'
 const CURRENT_YEAR = new Date().getFullYear()
 const GOOGLE_FORM_ACTION =
@@ -42,22 +57,26 @@ const outboundSituationOptions = [
 const navLinks = [
   { label: 'How It Works', href: '/how-it-works' },
   { label: 'The Platform', href: '/how-it-works' },
-  { label: 'Pricing', href: '/pricing' },
+  { label: 'Pricing', href: PLAN_URL },
   { label: 'About', href: '/about' },
   { label: 'Contact', href: '/contact' },
 ]
 
 const stats = [
-  ['7 days', 'Contract signed to SDR deployed'],
-  ['Day 12', 'Outbound live · calls, email, LinkedIn'],
-  ['$7,500', 'Total cost of a 90-day managed pilot'],
-  ['RRS 7.0+', 'Minimum score before any deployment'],
+  ['7 days', 'Contract to SDR deployed'],
+  ['Day 12', 'Outbound live'],
+  ['RRS 7.0+', 'Minimum before deployment'],
+  ['Playbook first', 'Built and signed off before the first call'],
 ]
 
-const heroPills = [
-  'AI-ranked SDR pool',
-  'Human-reviewed shortlist',
-  'Managed day-to-day delivery',
+const crewAgents = ['Research', 'Enrich', 'Sequence', 'Signals']
+
+const howSteps = [
+  ['Revenue plan', 'Tell us who you sell to and your goals. We map your market and the contracts worth chasing.'],
+  ['Playbook', "Before any outreach, we build your playbook: target accounts, buyer personas, messaging, objection handling and call scripts. It's yours to keep."],
+  ['Crew', 'We match an SDR to your market using our Revenue Readiness Score, then set up the AI agents they run for research, enrichment, sequencing and buying signals.'],
+  ['Launch', 'Outbound goes live by day 12 across calls, email and LinkedIn, with KPIs agreed upfront.'],
+  ['Report', 'Weekly Monday reports and a live client portal from day one.'],
 ]
 
 const logos = [
@@ -211,112 +230,6 @@ const sdrHeadshotPositions = {
   'Michaela': '50% 18%',
 }
 
-const pricingOffers = [
-  {
-    eyebrow: 'Offer 01',
-    title: 'Direct Hire',
-    price: '$4,000-$6,500',
-    meta: 'one-time placement fee',
-    body:
-      "AI-matched, RRS-assessed candidates with full scoring, intro videos, and sample outreach delivered to you. You hire, you manage. Clean exit, no ongoing obligation. The RRS means you're not hiring blind - you're hiring with data.",
-    bestFor:
-      'Best for: teams with strong internal sales management who want a quality filter, not a managed service.',
-  },
-  {
-    eyebrow: 'Offer 02 - Core',
-    title: 'Managed SDR',
-    price: '$3,375/mo',
-    meta: 'per SDR - minimum 1-year term',
-    body:
-      'Full managed service. AI matching, RRS assessment, human-led deployment and ongoing management. Client Portal access from day one. Weekly pipeline reports every Monday. Coaching sprints when metrics dip. Shared outcome ownership. Outbound playbook delivered on exit.',
-    bestFor:
-      'Best for: Seed-to-Series B companies building their first or second outbound motion.',
-  },
-  {
-    eyebrow: 'Offer 03',
-    title: 'Managed Pod',
-    price: '$8,800-$10,800/mo',
-    meta: '3 SDRs + oversight - minimum 1-year term',
-    body:
-      'Your complete outbound function handed off from day one. Three assessed, deployed, and managed SDRs running coordinated outbound - with full reporting, Client Portal access, coaching, and playbook delivery. Highest leverage product.',
-    bestFor:
-      'Best for: companies ready to run outbound at scale without building an internal SDR management layer.',
-  },
-  {
-    eyebrow: 'Offer 04 - Most Popular',
-    title: '90-Day Pilot',
-    price: '$2,500/mo',
-    meta: '$7,500 total - then $3,375/mo min 1-year',
-    body:
-      'The full Talvara product - AI matching, RRS assessment, Client Portal access, human-managed deployment - at 80% of the ongoing monthly rate. Weekly reports. Day 60 mid-review. Free replacement guarantee. At Day 90, convert or exit cleanly. Pod pilot: $7,500/mo - $22,500 total.',
-    bestFor:
-      "You're not hiring someone and hoping it works. You're buying 90 days of AI-matched, human-managed outbound - with a live Client Portal, weekly reports, coaching sprints, and a replacement guarantee - for $7,500 total. Less than a month of a US SDR's fully loaded cost.",
-    featured: true,
-  },
-]
-
-const comparisonRows = [
-  ['Proprietary training academy', 'Yes - Africa Sales Academy', 'No', 'No', 'No'],
-  ['Proprietary eLearning platform', 'Yes - MySalesLMS', 'No', 'No', 'No'],
-  ['AI-powered candidate matching', 'Yes', 'No', 'No', 'No'],
-  ['Pre-deployment RRS assessment', 'Yes', 'No', 'No', 'No'],
-  ['Live Client Portal', 'Yes - from day 12', 'No', 'No', 'No'],
-  ['Weekly pipeline reporting', 'Yes - every Monday', 'No', 'Ad hoc', 'No'],
-  ['AI-generated performance insights', 'Yes', 'No', 'No', 'No'],
-  ['SDR daily command dashboard', 'Yes', 'No', 'No', 'No'],
-  ['Coaching sprints', 'Data-triggered', 'No', 'Manager-dependent', 'No'],
-  ['Client outbound playbook', 'Built + delivered', 'No', 'No', 'No'],
-  ['Replacement guarantee', 'Auto-triggered', 'Sometimes', 'No', 'No'],
-  ['Annual cost (1 SDR)', '$40,500', '$48.6k-$64.8k', '$70.2k-$91.8k', '$24.3k-$37.8k unmanaged'],
-]
-
-const pricingFaqs = [
-  [
-    'How quickly can an SDR start?',
-    'Within 7 days of contract signing. Outbound live by day 12. Client Portal access from day one.',
-  ],
-  [
-    'What is MySalesLMS?',
-    "MySalesLMS is Talvara's proprietary eLearning platform - built specifically for Africa Sales Academy learners. It delivers the full six-week SDR training curriculum, tracked and measured throughout. It is not a third-party tool - it is built and owned by us.",
-  ],
-  [
-    'What is the Africa Sales Academy?',
-    "The Africa Sales Academy is the talent sourcing and training arm that feeds Talvara's SDR pool. It is a separate entity with its own brand and mission - creating structured commercial career pathways across Africa. Every SDR who reaches a Talvara client has been trained through ASA and assessed via the Revenue Readiness Score.",
-  ],
-  [
-    'What does the Client Portal show me?',
-    'Live SDR performance data - calls made, meetings booked, pipeline value attributed, and RR Score - updated in real time. The platform also surfaces AI-generated insights, ICP optimisation suggestions, and SDR benchmarks vs platform average.',
-  ],
-  [
-    'What if the SDR underperforms?',
-    'The replacement guarantee is automatic. If performance falls below agreed KPIs before Day 90, we replace the SDR at no additional cost. This is possible because the RRS tells us - with data - what good looks like before we deploy.',
-  ],
-  [
-    'What does the weekly report contain?',
-    'Meetings booked, outreach volume, pipeline value, conversion signals, and any coaching actions triggered by the data. Delivered every Monday automatically.',
-  ],
-  [
-    'How does the AI matching work?',
-    'Your requirements are mapped across 14 criteria during the discovery call. Our AI engine cross-references the full assessed SDR pool and surfaces the strongest candidate fits. Our team reviews every result against your buyer profile before anything is presented. AI ranks. Humans decide.',
-  ],
-  [
-    'Is there a long-term contract?',
-    'The pilot is 3 months at $2,500/mo ($7,500 total). After that, minimum 1-year term at $3,375/mo.',
-  ],
-  [
-    'Where are the SDRs from?',
-    'Applications are open across Africa - location is not a barrier to entry. Active cohorts are currently in Nigeria and Ghana, with Kenya launching in 2027.',
-  ],
-  [
-    'Do I keep anything when the engagement ends?',
-    'Yes. The full outbound playbook - ICP definition, messaging, objection scripts, sequence architecture - is delivered to you on exit. The institutional knowledge stays in your business permanently.',
-  ],
-  [
-    'What tools do SDRs work in?',
-    "Your stack. SDRs are briefed and set up on your CRM, sequencer, and prospecting tools before outbound starts. Tools cost is included for all managed engagements. We don't impose a fixed stack - we work in what you use.",
-  ],
-]
-
 const portalFeatures = [
   'Live SDR performance cards',
   'Calls made - meetings booked - RR Score per SDR',
@@ -355,7 +268,7 @@ const partners = [
 const whyBuilt = [
   [
     "Africa's talent surge is real",
-    '304 million young Africans aged 21-30 are in the workforce today. Sub-Saharan GDP is growing at 4.3% in 2026 - faster than every other major region. The commercial talent pool is enormous, but understructured. We built the Africa Sales Academy and MySalesLMS to give that talent a structured pathway to global commercial roles. Applications are open across Africa. Location is not a barrier to entry.',
+    '304 million young Africans aged 21-30 are in the workforce today. Sub-Saharan GDP is growing at 4.3% in 2026 - faster than every other major region. The commercial talent pool is enormous, but understructured. We built our own training curriculum to give that talent a structured pathway to global commercial roles. Applications are open across Africa. Location is not a barrier to entry.',
   ],
   [
     'AI proved humans irreplaceable',
@@ -363,7 +276,7 @@ const whyBuilt = [
   ],
   [
     'Nobody built the commercial layer',
-    'Andela proved African talent can be placed with Western enterprise at scale, then moved upmarket to senior engineering and left the commercial layer unaddressed. No funded competitor owns the space. We built the Academy, LMS, assessment IP, Client Portal, and SDR Dashboard to own that space.',
+    'Andela proved African talent can be placed with Western enterprise at scale, then moved upmarket to senior engineering and left the commercial layer unaddressed. No funded competitor owns the space. We built the training curriculum, assessment IP, Client Portal, and SDR Dashboard to own that space.',
   ],
 ]
 
@@ -374,7 +287,7 @@ const values = [
   ],
   [
     'Built end to end - not bolted together.',
-    'The Africa Sales Academy, MySalesLMS, the RRS, the Client Portal, and the SDR Dashboard are all built and owned by Talvara. This is not a patchwork of third-party tools. It is an integrated platform - and that integration is the moat.',
+    'The training curriculum, the RRS, the Client Portal, and the SDR Dashboard are all built and owned by Talvara. This is not a patchwork of third-party tools. It is an integrated platform - and that integration is the moat.',
   ],
   [
     'Assessed before arrival.',
@@ -409,14 +322,14 @@ const founders = [
     image: '/team/erica-franklin.png',
     imageFit: 'contain',
     bio: [
-      "Erica brings over 15 years of experience across sales leadership, commercial education, and relationship-driven growth. She is the Chief Operating Officer of the Africa Sales Academy - the training infrastructure that powers Talvara's SDR pool - where she leads the design and delivery of the six-week structured commercial programme that every Talvara SDR completes before assessment.",
-      'Alongside her work at ASA, Erica is the Founder of EVF Consulting and serves as Director of Sales at Sistas in Sales, a global community of over 10,000 women of colour focused on career growth and upskilling. Named one of the 100 Powerful Women in Sales 2023 by TalentMatched and Women in Sales, Erica leads talent, training, and partnerships at Talvara - ensuring the platform delivers not just revenue, but lasting commercial capability that clients keep.',
+      "Erica brings over 15 years of experience across sales leadership, commercial education, and relationship-driven growth. She leads the design and delivery of the six-week structured commercial programme that every Talvara SDR completes before assessment.",
+      'Alongside this, Erica is the Founder of EVF Consulting and serves as Director of Sales at Sistas in Sales, a global community of over 10,000 women of colour focused on career growth and upskilling. Named one of the 100 Powerful Women in Sales 2023 by TalentMatched and Women in Sales, Erica leads talent, training, and partnerships at Talvara - ensuring the platform delivers not just revenue, but lasting commercial capability that clients keep.',
     ],
     linkedin: 'https://www.linkedin.com/in/erica-franklin',
   },
 ]
 
-const legalUpdated = 'May 17, 2026'
+const legalUpdated = 'December 19, 2026'
 
 const legalPages = {
   privacy: {
@@ -429,14 +342,15 @@ const legalPages = {
       {
         heading: '1. Who We Are',
         body: [
-          'Talvara is a managed revenue platform that deploys pre-assessed SDRs to B2B startups through AI-powered matching and human-led delivery.',
+          'Talvara provides managed outbound for UK security, facilities and building services companies: a dedicated SDR, running AI prospecting agents, who books meetings with the buyers who sign your contracts.',
           `For privacy questions, contact us at ${CONTACT_EMAIL}.`,
         ],
       },
       {
         heading: '2. Information We Collect',
         body: [
-          'Information you provide directly: first name, last name, email address, company, role or title, company stage, current outbound situation, message content, and any other information you choose to send through our forms or by email.',
+          'Information you provide directly: first name, last name, email address, company, website, role or title, company stage, current outbound situation, message content, and any other information you choose to send through our forms or by email.',
+          'Revenue plan information: if you build a revenue plan, we receive your name, company, website, the services you provide, who signs your contracts, the regions you cover, your average contract value, your contract goal, who sells today, the pipeline figures worked out from those answers and, if you request access, your work email.',
           'Booking information: if you book a discovery call through Calendly, Calendly may collect scheduling details such as your name, email address, meeting time, timezone, and any information you add to the booking form.',
           'Business relationship information: notes from calls, proposal details, client requirements, ICP information, operational preferences, and communications related to Talvara services.',
           'Technical information: IP address, browser type, device information, pages visited, referring pages, approximate location, timestamps, and similar usage data collected through hosting, security, analytics, or cookie technologies if enabled.',
@@ -470,7 +384,7 @@ const legalPages = {
       {
         heading: '6. How We Share Information',
         body: [
-          'We may share information with service providers that help us operate the website and business, including hosting providers, form providers such as Google Forms, email providers, scheduling tools such as Calendly, CRM or pipeline tools, analytics providers if enabled, legal and accounting advisers, and security vendors.',
+          'We may share information with service providers that help us operate the website and business, including hosting providers, form providers such as Google Forms, email providers, CRM and database tools such as HubSpot and Airtable, scheduling tools such as Calendly, CRM or pipeline tools, analytics providers if enabled, legal and accounting advisers, and security vendors.',
           'We may share information with Talvara personnel, contractors, or delivery partners where needed to evaluate, plan, provide, or manage services.',
           'We may disclose information if required by law, regulation, legal process, government request, or to protect the rights, safety, property, and security of Talvara, clients, candidates, or others.',
           'We do not sell personal information in the ordinary sense. If future marketing tools create a regulated "sale" or "sharing" under a specific privacy law, Talvara should update this policy and provide required choices before using those tools.',
@@ -507,7 +421,7 @@ const legalPages = {
       {
         heading: '11. Third-Party Links',
         body: [
-          'The website may link to or submit information through third-party websites or tools, including Google Forms, Calendly, and LinkedIn. Their privacy practices are governed by their own policies, not this policy.',
+          'The website may link to or submit information through third-party websites or tools, including Google Forms, HubSpot, Airtable, Calendly, and LinkedIn. Their privacy practices are governed by their own policies, not this policy.',
         ],
       },
       {
@@ -547,7 +461,7 @@ const legalPages = {
       {
         heading: '2. About Talvara',
         body: [
-          'Talvara is a managed revenue platform that deploys pre-assessed SDRs to B2B startups through AI-powered matching and human-led delivery.',
+          'Talvara provides managed outbound for UK security, facilities and building services companies: a dedicated SDR, running AI prospecting agents, who books meetings with the buyers who sign your contracts.',
           'The website describes Talvara capabilities, process, pricing information, pilots, and related business materials. It is provided for general business information and lead enquiry purposes.',
         ],
       },
@@ -618,7 +532,7 @@ const legalPages = {
         heading: '12. Limitation of Liability',
         body: [
           'To the fullest extent permitted by law, Talvara will not be liable for indirect, incidental, special, consequential, exemplary, or punitive damages, or for lost profits, lost revenue, lost data, business interruption, or loss of goodwill arising from use of the website.',
-          'To the fullest extent permitted by law, Talvara total liability arising from website use will not exceed $100 or the minimum amount permitted by applicable law, whichever is greater.',
+          'To the fullest extent permitted by law, Talvara total liability arising from website use will not exceed £100 or the minimum amount permitted by applicable law, whichever is greater.',
         ],
       },
       {
@@ -816,7 +730,8 @@ function App() {
       case '/how-it-works':
         return <HowItWorks />
       case '/pricing':
-        return <Pricing />
+      case PLAN_URL:
+        return <RevenuePlan />
       case '/about':
         return <About />
       case '/contact':
@@ -899,15 +814,17 @@ function Header({ path, menuOpen, setMenuOpen, isScrolled }) {
             <Link
               key={link.label}
               href={link.href}
-              className={!link.href.includes('#') && path === link.href ? 'active' : ''}
+              className={
+                path === link.href || (link.href === PLAN_URL && path === '/pricing') ? 'active' : ''
+              }
               onClick={() => setMenuOpen(false)}
             >
               {link.label}
             </Link>
           ))}
         </div>
-        <Button as={Link} href={CALENDLY_URL} className="nav-cta">
-          Start Your Pilot
+        <Button as={Link} href={PLAN_URL} className="nav-cta" onClick={() => setMenuOpen(false)}>
+          {PLAN_CTA}
         </Button>
       </nav>
     </header>
@@ -957,7 +874,7 @@ function ButtonRow({ children }) {
   return <div className="button-row">{children}</div>
 }
 
-function CTAButton({ href = CALENDLY_URL, children, variant = 'primary' }) {
+function CTAButton({ href = PLAN_URL, children = PLAN_CTA, variant = 'primary' }) {
   return (
     <Button as={Link} href={href} className={`button ${variant}`}>
       {children}
@@ -1005,37 +922,32 @@ function Home() {
       <section className="hero-section dark-section">
         <div className="hero-grid">
           <div className="hero-copy" data-reveal>
-            <Eyebrow dark>MANAGED REVENUE PLATFORM · AI-POWERED MATCHING · HUMAN-LED DELIVERY</Eyebrow>
+            <Eyebrow dark>For UK security, facilities and building services companies</Eyebrow>
             <h1>
               <span className="hero-main-line" data-word-reveal>
-                Talent that <br className="mobile-only" />arrives ready.
+                More contracts. <br className="mobile-only" />No sales hire.
               </span>
-              <span className="hero-tagline">AI-matched. Human-led. Pipeline from day 12.</span>
             </h1>
             <p>
-              Our AI ranks and matches. Our humans decide, deploy, and stay accountable.
-              Pre-assessed SDRs deployed in 7 days, reporting pipeline from day 12.
-              You don't manage them. We do.
+              A dedicated SDR, running AI prospecting agents, books meetings with
+              the facilities and property managers who sign your contracts. Fully
+              managed, at 30–40% less than the fully loaded cost of an in-house
+              SDR hire.
             </p>
-            <div className="hero-pill-row" aria-label="Talvara platform model">
-              {heroPills.map((pill) => (
-                <span key={pill}>{pill}</span>
-              ))}
-            </div>
           </div>
           <ButtonRow>
-            <CTAButton>Start Your 90-Day Pilot</CTAButton>
+            <CTAButton />
             <CTAButton href="/how-it-works" variant="outline-dark">
-              See How It Works
+              See how it works
             </CTAButton>
           </ButtonRow>
-          <HeroSystemRail />
+          <CrewVisual />
         </div>
       </section>
       <StatBar />
       <LogoBar />
       <ProblemSection />
-      <PlatformOverview />
+      <OwnershipSection />
       <RRSSection />
       <HowPreview />
       <PortalShowcase />
@@ -1095,10 +1007,9 @@ function ProblemSection() {
           </SectionIntro>
           <div className="copy-stack">
             <p>
-              A fully loaded UK SDR costs GBP52,000-GBP68,000 a year - before tools,
+              A fully loaded UK SDR costs £52,000–£68,000 a year - before tools,
               employer NI, recruitment fees, and the management hours nobody budgets
-              for. A US SDR runs $110,000-$160,000 fully loaded annually. The headline
-              salary is never the real number.
+              for. The headline salary is never the real number.
             </p>
             <p>
               Most founders try Upwork or LinkedIn first. They spend weeks on it, get
@@ -1118,88 +1029,52 @@ function ProblemSection() {
         </div>
         <div className="comparison-box feature-card motion-card" data-reveal>
           <div className="comparison-heading">
-            <strong>90-day cost comparison</strong>
+            <strong>In-house cost comparison</strong>
             <span>Route, cost, and time-to-outbound</span>
           </div>
           {[
-            ['In-house', 'UK in-house 90 days', '$25k-$36k+'],
-            ['In-house', 'US in-house 90 days', '$27k-$36k+'],
-            ['In-house', 'In-house time to first outbound', '8-12 weeks'],
-            ['Talvara', 'Talvara 90-day pilot total', '$7,500'],
-            ['Talvara', 'Talvara time to first outbound', 'Day 12'],
-            ['Talvara', 'Saving vs UK in-house', '$28,500+'],
+            ['In-house', 'UK SDR, fully loaded per year', '£52k–£68k'],
+            ['In-house', 'In-house time to first outbound', '8–12 weeks'],
           ].map(([group, label, value]) => (
-            <div key={label} className={group === 'Talvara' ? 'talvara-row' : ''}>
+            <div key={label}>
               <em>{group}</em>
               <span>{label}</span>
               <strong>{value}</strong>
             </div>
           ))}
+          <div className="talvara-row talvara-summary-row">
+            <em>Talvara</em>
+            <span>Outbound live by day 12, at a fraction of the cost.</span>
+          </div>
+          <div className="comparison-action">
+            <CTAButton />
+          </div>
         </div>
       </div>
     </section>
   )
 }
 
-function PlatformOverview() {
-  const entities = [
-    {
-      title: 'Africa Sales Academy - Step 01',
-      subtitle: 'Talent sourcing and training arm',
-      body: "Open applications across Africa. Candidates screened for commercial aptitude, communication, and coachability. Those who pass enter the six-week structured training programme. Roughly 25-35% don't advance to assessment. That's the filter - not a failure of the programme.",
-      logo: '/logos/africa-sales-academy.png',
-    },
-    {
-      title: 'MySalesLMS - Enabled by ASA',
-      subtitle: 'Proprietary eLearning platform - built for ASA learners',
-      body: 'Not a third-party tool. Ours. MySalesLMS delivers the full six-week curriculum - prospecting, communication, objection handling, CRM fundamentals, and commercial thinking. Candidates learn at their own pace, tracked and measured throughout. Trainers review and give feedback on every module.',
-      logo: '/logos/mysaleslms-alt.png',
-    },
-    {
-      title: 'Talvara - Step 02 onwards',
-      subtitle: 'The managed revenue platform - the investable asset',
-      body: 'The platform, the RRS IP, the performance data, the client relationships, the Client Portal, and the SDR Dashboard. Every SDR who reaches a client has passed through ASA, been trained on MySalesLMS, and cleared the Revenue Readiness Score. This is what grows, scales, and attracts investment.',
-      logo: '/talvara-logo.svg',
-    },
-  ]
+function OwnershipSection() {
+  const chain = ['Recruited', 'Trained', 'Assessed', 'Deployed', 'Managed']
 
   return (
     <section className="section platform-section">
-      <div className="platform-composition">
-        <SectionIntro
-          eyebrow="Three Entities. One Outcome."
-          title="We built the entire infrastructure. You only ever see the results."
-        >
-          Talvara is not a standalone service. It is the visible layer of a fully
-          integrated platform - built on three connected entities, each with a
-          distinct role. The Africa Sales Academy finds and trains the talent.
-          MySalesLMS delivers the structured curriculum. Talvara deploys, manages,
-          and stays accountable for results. The client only ever interacts with
-          Talvara. This is not an agency with a training partner. It is an
-          integrated platform with owned infrastructure underneath it.
+      <div className="split-layout">
+        <SectionIntro title="We own the whole chain. You see the results.">
+          Every Talvara SDR is recruited, trained on our own curriculum and
+          assessed before they reach you. We deploy them, manage them day to day
+          and stay accountable for the pipeline. One partner, from first call to
+          booked meeting.
         </SectionIntro>
-        <div className="entity-grid">
-          {entities.map((entity, index) => (
-            <Card
-              as="article"
-              className="entity-card entity-stack-card feature-card motion-card"
-              key={entity.title}
-              data-reveal
-            >
-              <div className="card-media entity-logo-media">
-                <span>{String(index + 1).padStart(2, '0')}</span>
-                <img src={entity.logo} alt={`${entity.title} logo`} loading="lazy" />
-              </div>
-              <span className="card-label">{entity.subtitle}</span>
-              <h3>{entity.title}</h3>
-              <p>{entity.body}</p>
-              <div className="card-footer-zone">
-                <span className="card-meta-dot" aria-hidden="true" />
-                <span className="card-action-arrow" aria-hidden="true" />
-              </div>
-            </Card>
+        <ol className="chain-rail feature-card motion-card" data-reveal aria-label="What Talvara owns">
+          {chain.map((item, index) => (
+            <li key={item}>
+              <span>{String(index + 1).padStart(2, '0')}</span>
+              <strong>{item}</strong>
+            </li>
           ))}
-        </div>
+        </ol>
       </div>
     </section>
   )
@@ -1219,8 +1094,8 @@ function RRSSection({
           title={title}
         >
           {platform
-            ? "Every ASA graduate sits the Revenue Readiness Score - Talvara's proprietary assessment framework. Five weighted commercial competency categories, scored independently by our AI engine and reviewed by our team before any result is acted on. The score is shared with you at shortlist delivery alongside intro videos and sample outreach sequences. AI ranks. Humans decide."
-            : "The Revenue Readiness Score is Talvara's proprietary assessment framework - five weighted commercial competency categories that every ASA graduate must pass before entering the Talvara SDR pool. The score is shared with you at shortlist delivery alongside intro videos and sample outreach sequences, so your decision is grounded in evidence, not CV polish."}
+            ? "Every SDR who completes our training sits the Revenue Readiness Score - Talvara's proprietary assessment framework. Five weighted commercial competency categories, scored independently by our AI engine and reviewed by our team before any result is acted on. The score is shared with you at shortlist delivery alongside intro videos and sample outreach sequences. AI ranks. Humans decide."
+            : "The Revenue Readiness Score is Talvara's proprietary assessment framework - five weighted commercial competency categories that every trained SDR must pass before entering the Talvara SDR pool. The score is shared with you at shortlist delivery alongside intro videos and sample outreach sequences, so your decision is grounded in evidence, not CV polish."}
         </SectionIntro>
         <div className="rrs-panel feature-card motion-card" data-reveal>
           <div className="rrs-summary">
@@ -1253,62 +1128,36 @@ function RRSSection({
 }
 
 function HowPreview() {
-  const steps = [
-    [
-      '01',
-      'Africa Sales Academy',
-      'Open applications across Africa. Candidates screened for commercial aptitude and coachability before the six-week programme delivered through MySalesLMS.',
-    ],
-    [
-      '02',
-      'Revenue Readiness Score',
-      'Every ASA graduate sits Talvara\'s assessment. Only candidates scoring >=7.0 overall - with no category below 6.0 - enter the Talvara SDR pool.',
-    ],
-    [
-      '03',
-      'AI-Ranked, Human-Reviewed Match',
-      'Your ICP, market, and communication requirements are mapped. AI surfaces the strongest fits; a human reviews every result before 3-5 candidates are presented.',
-    ],
-    [
-      '04',
-      '7-Day Deployment',
-      'SDR privately briefed on your product, ICP, competitive landscape, tools, and KPIs. Setup and prospect review happen first; outbound goes live by Day 12.',
-    ],
-    [
-      '05',
-      'Performance Layer + Client Portal',
-      'Weekly pipeline reports every Monday. Coaching sprints triggered by data. Your live Client Portal gives real-time visibility from day one.',
-    ],
-  ]
-
   return (
     <section className="section cream">
       <SectionIntro
         align="center"
-        eyebrow="How It Works - 5-Step Platform"
-        title="From open application to live pipeline. Every step owned by Talvara."
-      >
-        AI maps your requirements and ranks candidates. Humans review every result
-        and make every decision. Because pipeline is too important to hand to an
-        algorithm.
-      </SectionIntro>
-      <div className="step-grid compact">
-        {steps.map(([num, title, body]) => (
-          <Card as="article" className="step-card compact-list-card motion-card" key={num} data-reveal>
-            <span className="card-thumb">{num}</span>
-            <div className="card-copy">
-              <h3>{title}</h3>
-              <p>{body}</p>
-            </div>
-          </Card>
-        ))}
-      </div>
+        eyebrow="How It Works - 5 Steps"
+        title="From revenue plan to live pipeline. Every step owned by Talvara."
+      />
+      <HowSteps />
       <div className="center-action">
         <CTAButton href="/how-it-works" variant="dark">
           See the Full Process
         </CTAButton>
       </div>
     </section>
+  )
+}
+
+function HowSteps() {
+  return (
+    <div className="step-grid compact">
+      {howSteps.map(([title, body], index) => (
+        <Card as="article" className="step-card compact-list-card motion-card" key={title} data-reveal>
+          <span className="card-thumb">{String(index + 1).padStart(2, '0')}</span>
+          <div className="card-copy">
+            <h3>{title}</h3>
+            <p>{body}</p>
+          </div>
+        </Card>
+      ))}
+    </div>
   )
 }
 
@@ -1337,6 +1186,7 @@ function PortalShowcase({ platform = false }) {
               responding, where conversations stall, where messaging is improving,
               and when coaching is needed.
             </p>
+            <p>See which buildings, sites and buyers are responding.</p>
           </div>
         </div>
         <div className="portal-mock feature-card motion-card magnetic-card" data-reveal>
@@ -1421,9 +1271,12 @@ function Testimonials() {
     <section className="section cream testimonial-section">
       <div className="review-row" data-reveal>
         <span>Client proof</span>
-        <strong>Results that speak for themselves.</strong>
+        <strong>The strategy behind every campaign</strong>
       </div>
-      <SectionIntro align="center" eyebrow="What Our Clients Say" title="Results that speak for themselves." />
+      <SectionIntro align="center" eyebrow="What Our Clients Say" title="The strategy behind every campaign">
+        Every client gets a playbook before outreach starts. Here's what clients
+        say about our playbooks and GTM work.
+      </SectionIntro>
       <div className="testimonial-marquee" aria-label="Client testimonials">
         <div className="testimonial-track">
         {scrollingTestimonials.map((item, index) => (
@@ -1495,26 +1348,23 @@ function AIHumanSection() {
         <SectionIntro
           dark
           eyebrow="Our Approach"
-          title="The AI SDR failed. The human layer is the scarce resource."
+          title="AI alone fails. AI run by a human wins."
         >
-          The most-funded autonomous AI SDR raised $74 million. It could not
-          retain its own customers and reverted to a hybrid model by 2026. The
-          market proved what experienced sales leaders already knew - objection
-          handling, trust, contextual reading, and relationship building cannot be
-          automated. They require human judgment.
+          The best-funded autonomous AI SDR raised $74 million, couldn't keep its
+          customers and went hybrid. Buyers still want to talk to a person. So our
+          agents do the heavy lifting (research, enrichment, sequencing, signals)
+          and your SDR does what only a human can: the calls, the judgement and
+          the relationship.
         </SectionIntro>
-        <Card className="approach-card feature-card motion-card" data-reveal>
-          <p>
-            Talvara is built on this reality. We use AI where it belongs - matching,
-            scoring, ranking, surfacing insights, prioritising prospect queues. We
-            put humans where it matters - deciding, deploying, coaching, and owning
-            the outcome.
-          </p>
-          <p>
-            The result is a platform that moves faster than a traditional agency and
-            performs better than a fully automated solution. This is not a compromise.
-            It is the right model.
-          </p>
+        <Card className="approach-card approach-split feature-card motion-card" data-reveal>
+          <div>
+            <span className="card-label">AI agents</span>
+            <p>Research · Enrichment · Sequencing · Signals</p>
+          </div>
+          <div>
+            <span className="card-label">Your SDR</span>
+            <p>The calls · The judgement · The relationship</p>
+          </div>
         </Card>
       </div>
     </section>
@@ -1526,35 +1376,20 @@ function PilotCTA() {
     <section className="cta-band dark-section" data-reveal>
         <h2 data-word-reveal>Start with 90 days. Exit cleanly if it doesn't work.</h2>
         <p>
-          $7,500 total. AI-matched candidates, human-managed delivery. Live Client
-          Portal from day one. Weekly reporting from day 12. Free replacement
-          guarantee. At Day 90 - convert or walk away. The data makes the decision,
-          not a sales pitch.
+          A custom playbook, a managed SDR running AI agents, a live client portal
+          and weekly reports. Free replacement guarantee. At day 90, convert or
+          walk away.
         </p>
         <ButtonRow>
-          <CTAButton>Book a Discovery Call</CTAButton>
-          <CTAButton href="/pricing" variant="ghost">View Pricing</CTAButton>
+          <CTAButton />
+          <CTAButton href={CALENDLY_URL} variant="ghost">Book a discovery call</CTAButton>
         </ButtonRow>
-        <span className="cta-note">No automated sequences. A person responds to every enquiry within 24 hours.</span>
+        <span className="cta-note">A person responds to every enquiry within 24 hours.</span>
     </section>
   )
 }
 
 function HowItWorks() {
-  const entities = [
-    [
-      'Africa Sales Academy - Step 01',
-      "The talent sourcing and training arm. Separate entity. Its own brand, its own mission - creating structured commercial career pathways across Africa. ASA feeds Talvara but is not owned by Talvara. Open applications across Africa. Candidates screened for commercial aptitude, communication, and coachability before entering the programme. Roughly 25-35% don't advance to assessment. That's the filter - not a failure of the programme.",
-    ],
-    [
-      'MySalesLMS - Enabled by ASA',
-      "Talvara's proprietary eLearning platform - built specifically for ASA learners. Not a third-party tool. Ours. MySalesLMS delivers the full six-week curriculum: prospecting methodology, communication frameworks, objection handling, CRM fundamentals, and commercial thinking for B2B environments. Candidates learn at their own pace, tracked and measured throughout. Trainers review and give feedback on every module.",
-    ],
-    [
-      'Talvara - Step 02 onwards',
-      'The managed revenue platform - the investable asset. The platform, the RRS IP, the performance data, the client relationships, the Client Portal, and the SDR Dashboard. Every SDR who reaches a client has passed through ASA, been trained on MySalesLMS, and cleared the Revenue Readiness Score. This is what grows, scales, and attracts investment.',
-    ],
-  ]
   const curriculum = [
     'Prospecting methodology and ICP identification',
     'Multi-channel communication frameworks',
@@ -1562,63 +1397,35 @@ function HowItWorks() {
     'CRM fundamentals and pipeline hygiene',
     'Commercial thinking and deal qualification',
   ]
-  const fullSteps = [
-    [
-      'Step 03 - AI-Ranked, Human-Reviewed Match',
-      'Your requirements are mapped across 14 criteria - ICP, market, buyer profile, communication style, tools, urgency, and more. Our AI matching engine cross-references the full assessed SDR pool and surfaces the strongest candidates. Our team reviews every result against your discovery call notes before 3-5 best-fit candidates are presented.',
-    ],
-    [
-      'Step 04 - Deployment Setup + Outbound Launch',
-      'Contract signed. The SDR receives a private briefing on your product, ICP, competitive landscape, buyer personas, cultural nuances, and tools setup. Talvara reviews the prospect list before a single name is touched; outbound goes live by Day 12.',
-    ],
-    [
-      'Step 05 - Performance Layer + Client Portal',
-      'From day one, you have access to the Talvara Client Portal - live SDR performance data, calls made, meetings booked, pipeline value, and RR Score in real time. Every Monday a full pipeline report lands automatically. If metrics dip, Talvara diagnoses and intervenes via a coaching sprint.',
-    ],
-  ]
 
   return (
     <>
       <PageHero
-        eyebrow="The Platform"
-        title="Three entities. Five steps. One outcome."
-        subtitle="From open application in Africa to live pipeline in your CRM - every step is owned, structured, and accountable. Here's exactly how the Talvara platform works end to end."
-        visual={<InfrastructureVisual />}
+        eyebrow="How It Works"
+        title="From revenue plan to booked meetings."
+        subtitle="We build your playbook, match an SDR to your market, set up the AI agents they run and stay accountable for the pipeline. Here's exactly how it works, end to end."
+        visual={<StepsVisual />}
       />
-      <section className="section" id="platform">
+      <section className="section" id="process">
         <SectionIntro
           align="center"
-          eyebrow="How It All Connects"
-          title="Built in layers. Invisible to you. Essential to everything."
-        >
-          Talvara is the client-facing layer of a three-entity infrastructure -
-          each with a distinct role, each essential to the outcome. Understanding
-          how they connect explains why Talvara can make guarantees that a
-          traditional agency cannot. This is not an agency with a training partner.
-          It is an integrated platform with owned infrastructure underneath it.
-        </SectionIntro>
-        <div className="entity-grid page-entity-grid">
-          {entities.map(([title, body], index) => (
-            <Card as="article" className="entity-card feature-card motion-card" key={title} data-reveal>
-              <span className="card-thumb">{String(index + 1).padStart(2, '0')}</span>
-              <h3>{title}</h3>
-              <p>{body}</p>
-            </Card>
-          ))}
-        </div>
+          eyebrow="Five Steps"
+          title="Every step owned by Talvara."
+        />
+        <HowSteps />
       </section>
+      <OwnershipSection />
       <section className="section cream">
         <div className="split-layout align-start">
           <SectionIntro
-            eyebrow="Step 01 - Africa Sales Academy - Powered by MySalesLMS"
+            eyebrow="Before Deployment - Training"
             title="Six weeks. Structured. Tracked. Filtered."
           >
-            Every Talvara SDR begins at the Africa Sales Academy. The six-week
-            programme is delivered through MySalesLMS - Talvara's proprietary
-            eLearning platform - with live sessions, recorded roleplays, written
-            exercises, and daily activity logs. Trainers review and give feedback
-            on every module. Only candidates who demonstrate commercial readiness
-            progress to the Revenue Readiness Score.
+            Every Talvara SDR completes our six-week training programme, with live
+            sessions, recorded roleplays, written exercises, and daily activity
+            logs. Trainers review and give feedback on every module. Only
+            candidates who demonstrate commercial readiness progress to the
+            Revenue Readiness Score.
           </SectionIntro>
           <Card className="curriculum-card feature-card motion-card" data-reveal>
             <h3>Curriculum</h3>
@@ -1627,37 +1434,14 @@ function HowItWorks() {
                 <li key={item}>{item}</li>
               ))}
             </ol>
-            <p>
-              Applications are open across Africa - location is not a barrier to
-              entry. Active cohorts are currently running in Nigeria and Ghana,
-              with Kenya launching in 2027.
-            </p>
           </Card>
         </div>
       </section>
       <RRSSection
-        eyebrow="Step 02 - Revenue Readiness Score - Talvara Core IP"
+        eyebrow="Revenue Readiness Score - Talvara Core IP"
         title="The assessment that separates readiness from potential."
         platform
       />
-      <section className="section" id="process">
-        <SectionIntro
-          align="center"
-          eyebrow="Steps 03-05 - Match - Deploy - Perform"
-          title="AI ranks. Humans decide. Data drives everything after."
-        />
-        <div className="timeline platform-steps">
-          {fullSteps.map(([title, body], index) => (
-            <Card as="article" className="timeline-card compact-list-card motion-card" key={title} data-reveal>
-              <span className="card-thumb">{String(index + 3).padStart(2, '0')}</span>
-              <div className="card-copy">
-                <h3>{title}</h3>
-                <p>{body}</p>
-              </div>
-            </Card>
-          ))}
-        </div>
-      </section>
       <PortalShowcase platform />
       <SDRDashboardShowcase />
       <section className="section cream">
@@ -1668,13 +1452,13 @@ function HowItWorks() {
         />
         <div className="timeline-table feature-card motion-card" data-reveal>
           {[
-            ['Week 0', 'Onboarding, ICP, messaging, tools, KPIs agreed in writing'],
-            ['Days 1-7', 'SDR briefed, tools setup, prospect list built and reviewed by Talvara'],
+            ['Week 0', 'Revenue plan, playbook, tools, KPIs agreed in writing'],
+            ['Days 1-7', 'SDR briefed, AI agents set up, prospect list built and reviewed by Talvara'],
             ['Day 12', 'Outbound live: calls, emails, LinkedIn, CRM logging starts, Client Portal active'],
             ['Weeks 3-8', 'Pipeline building, Monday reports, coaching sprints if metrics dip'],
-            ['Day 60', 'Mid-pilot review, data check, adjust messaging or ICP if needed'],
-            ['Days 61-90', 'Final sprint, pipeline closing, playbook foundation built'],
-            ['Day 90', 'Convert to $3,375/mo min 1-year - or exit cleanly. Your data, your call.'],
+            ['Day 60', 'Mid-pilot review, data check, adjust messaging or targets if needed'],
+            ['Days 61-90', 'Final sprint, pipeline closing, playbook refined'],
+            ['Day 90', 'Convert or exit cleanly. Your data, your call.'],
           ].map(([milestone, detail]) => (
             <div key={milestone}>
               <strong>{milestone}</strong>
@@ -1682,79 +1466,6 @@ function HowItWorks() {
             </div>
           ))}
         </div>
-      </section>
-      <PilotCTA />
-    </>
-  )
-}
-
-function Pricing() {
-  return (
-    <>
-      <PageHero
-        className="pricing-hero"
-        eyebrow="Pricing"
-        title="Four offers. Zero ambiguity."
-        subtitle="No hidden costs. No surprise recruitment fees. Every offer includes the Revenue Readiness Score, AI-powered matching, managed deployment, Client Portal access, and the outbound playbook on exit."
-        visual={<PricingSignalVisual />}
-      />
-      <section className="section pricing-offer-section">
-        <div className="offer-grid">
-          {pricingOffers.map((offer) => (
-            <Card
-              as="article"
-              className={`offer-card feature-card motion-card ${offer.featured ? 'featured-offer' : ''}`}
-              key={offer.title}
-              data-reveal
-            >
-              <span className="card-label">{offer.eyebrow}</span>
-              <h2>{offer.title}</h2>
-              <strong>{offer.price}</strong>
-              <em>{offer.meta}</em>
-              <p>{offer.body}</p>
-              <p className="best-for">{offer.bestFor}</p>
-              {offer.featured && <CTAButton>Start Your 90-Day Pilot</CTAButton>}
-            </Card>
-          ))}
-        </div>
-      </section>
-      <section className="section">
-        <SectionIntro
-          align="center"
-          eyebrow="Comparison"
-          title="No other platform owns the full infrastructure."
-        >
-          Training, assessment IP, Client Portal, and SDR Dashboard are built into
-          Talvara. That is what makes the replacement guarantee possible.
-        </SectionIntro>
-        <div className="comparison-table feature-card motion-card" data-reveal>
-          <div className="comparison-table-head">
-            <span>Feature</span>
-            <span>Talvara</span>
-            <span>Place-&-Exit Agency</span>
-            <span>In-House</span>
-            <span>Upwork / BPO</span>
-          </div>
-          {comparisonRows.map((row) => (
-            <div className="comparison-table-row" key={row[0]}>
-              {row.map((cell, index) => (
-                <span key={`${row[0]}-${cell}`} className={index === 1 ? 'talvara-cell' : ''}>
-                  {cell}
-                </span>
-              ))}
-            </div>
-          ))}
-        </div>
-      </section>
-      <section className="section cream">
-        <SectionIntro align="center" eyebrow="FAQ" title="Straight answers before the call." />
-        <Accordion className="faq-list">
-          {pricingFaqs.map(([question, answer]) => (
-            <AccordionItem key={question} title={question} data-reveal>
-              <p>{answer}</p>
-            </AccordionItem>
-          ))}
-        </Accordion>
       </section>
       <PilotCTA />
     </>
@@ -1786,10 +1497,10 @@ function About() {
             the problem. The other can't handle the nuance.
           </p>
           <p>
-            Behind Talvara sits a fully integrated infrastructure. The Africa Sales
-            Academy finds and trains the talent. MySalesLMS delivers the six-week
-            structured curriculum. Talvara deploys, manages, and stays accountable
-            for results. The client only ever sees Talvara.
+            Behind Talvara sits a fully integrated infrastructure. We recruit the
+            talent, train it on our own six-week curriculum, deploy it, manage it,
+            and stay accountable for results. One partner, from first call to
+            booked meeting.
           </p>
           <p>
             Every SDR we deploy has passed our Revenue Readiness Score. Every
@@ -1800,7 +1511,7 @@ function About() {
         <div className="credibility-strip">
           <div><strong>18+ years</strong><span>B2B sales leadership</span></div>
           <div><strong>15+ years</strong><span>Commercial education</span></div>
-          <div><strong>ASA</strong><span>Training infrastructure</span></div>
+          <div><strong>RRS 7.0+</strong><span>Deployment threshold</span></div>
         </div>
       </section>
       <section className="section cream">
@@ -1902,65 +1613,33 @@ function ProfileCard({ name, score, image, imagePosition }) {
   )
 }
 
-function HeroSystemRail() {
+function CrewVisual() {
   return (
-    <div className="hero-system-rail" aria-label="Talvara delivery model">
-      <span>ASA-trained talent</span>
-      <span>RRS-assessed pool</span>
-      <span>Talvara-managed delivery</span>
-    </div>
-  )
-}
-
-function InfrastructureVisual() {
-  const nodes = [
-    {
-      name: 'Africa Sales Academy',
-      label: 'Source + train',
-      logo: '/logos/africa-sales-academy.png',
-    },
-    {
-      name: 'MySalesLMS',
-      label: 'Curriculum + evidence',
-      logo: '/logos/mysaleslms-alt.png',
-    },
-    {
-      name: 'Talvara',
-      label: 'Deploy + manage',
-      logo: '/talvara-logo.svg',
-    },
-  ]
-
-  return (
-    <div className="native-visual infrastructure-visual" aria-label="Talvara platform infrastructure">
-      {nodes.map((node, index) => (
-        <div className="native-node" key={node.name}>
-          <span className="native-index">{String(index + 1).padStart(2, '0')}</span>
-          <span className="native-logo">
-            <img src={node.logo} alt={`${node.name} logo`} loading="lazy" />
-          </span>
-          <strong>{node.name}</strong>
-          <em>{node.label}</em>
+    <div className="crew-visual" role="img" aria-label="One SDR in the centre, linked to four AI agents: Research, Enrich, Sequence and Signals">
+      <svg className="crew-lines" viewBox="0 0 400 240" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M200 120 L60 40 M200 120 L340 40 M200 120 L60 200 M200 120 L340 200" />
+      </svg>
+      <div className="crew-sdr">
+        <span>Your SDR</span>
+        <strong>Calls · judgement · relationships</strong>
+      </div>
+      {crewAgents.map((agent, index) => (
+        <div className={`crew-agent crew-agent-${index + 1}`} key={agent}>
+          <span>AI agent</span>
+          <strong>{agent}</strong>
         </div>
       ))}
-      <div className="native-flow-line" aria-hidden="true" />
-      <div className="native-visual-footer">
-        <span>Open application</span>
-        <span>RRS 7.0+ gate</span>
-        <span>Live pipeline</span>
-      </div>
     </div>
   )
 }
 
-function PricingSignalVisual() {
+function StepsVisual() {
   return (
-    <div className="native-visual pricing-signal-visual" aria-label="Talvara pricing offers">
-      {pricingOffers.map((offer) => (
-        <div className={offer.featured ? 'featured' : ''} key={offer.title}>
-          <span>{offer.eyebrow.replace('Offer ', '')}</span>
-          <strong>{offer.title}</strong>
-          <em>{offer.price}</em>
+    <div className="native-visual steps-visual" aria-label="Talvara five-step process">
+      {howSteps.map(([title], index) => (
+        <div key={title}>
+          <span>{String(index + 1).padStart(2, '0')}</span>
+          <strong>{title}</strong>
         </div>
       ))}
     </div>
@@ -2144,11 +1823,484 @@ function Contact() {
               If Talvara isn't the right fit right now, we'll say so - and tell you
               when to come back.
             </p>
-            <CTAButton>Book a Discovery Call</CTAButton>
+            <CTAButton href={CALENDLY_URL} variant="dark">Book a Discovery Call</CTAButton>
           </Card>
         </div>
       </section>
     </>
+  )
+}
+
+const planFormSteps = ['First, the basics', 'What you sell, and to whom', 'Your numbers']
+
+const planBuildChecklist = [
+  'Reading your business',
+  'Sizing your market',
+  'Mapping your buyers',
+  'Drafting your playbook',
+  'Strategist review',
+]
+
+const planNextSteps = [
+  ['Day 0', 'we confirm your pricing by email'],
+  ['Day 1', 'briefing call with your strategist'],
+  ['Day 7', 'kick-off with your SDR'],
+  ['Day 12', 'outbound goes live'],
+]
+
+const PLAN_BUILD_MS = 7000
+
+async function postJSON(url, body) {
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  if (!response.ok) throw new Error(`${url} responded ${response.status}`)
+  return response.json()
+}
+
+function validatePlanScreen(screen, answers) {
+  const errors = {}
+  if (screen === 1) {
+    if (!answers.name.trim()) errors.name = 'Enter your name.'
+    if (!answers.company.trim()) errors.company = 'Enter your company.'
+    if (answers.website.trim() && !/^(https?:\/\/)?[^\s/.]+(\.[^\s/.]+)+(\/\S*)?$/i.test(answers.website.trim())) {
+      errors.website = 'Enter a website like yourcompany.co.uk, or leave it blank.'
+    }
+  }
+  if (screen === 2 && !answers.service) errors.service = 'Choose what you provide.'
+  return errors
+}
+
+function RevenuePlan() {
+  const [screen, setScreen] = useState(1)
+  const [answers, setAnswers] = useState({
+    name: '',
+    company: '',
+    website: '',
+    service: '',
+    signers: [],
+    regions: [],
+    contractValue: defaultContractValue,
+    goal: defaultGoal,
+    seller: sellerOptions[0],
+  })
+  const [errors, setErrors] = useState({})
+  const [email, setEmail] = useState('')
+  const [consent, setConsent] = useState(false)
+  const [accessStatus, setAccessStatus] = useState('idle')
+  const [ticked, setTicked] = useState(0)
+  const planRequest = useRef(null)
+  const headingRef = useRef(null)
+  const hasMounted = useRef(false)
+
+  const plan = useMemo(
+    () => calculatePlan(answers.contractValue, answers.goal),
+    [answers.contractValue, answers.goal],
+  )
+  const firstName = answers.name.trim().split(/\s+/)[0]
+
+  useEffect(() => {
+    if (!hasMounted.current) {
+      hasMounted.current = true
+      return
+    }
+    const heading = headingRef.current
+    heading?.focus({ preventScroll: true })
+    heading?.closest('.plan-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [screen])
+
+  useEffect(() => {
+    if (screen !== 4) return undefined
+    const step = PLAN_BUILD_MS / (planBuildChecklist.length + 1)
+    const timers = planBuildChecklist.map((_, index) =>
+      setTimeout(() => setTicked(index + 1), step * (index + 1)),
+    )
+    timers.push(setTimeout(() => setScreen(5), PLAN_BUILD_MS))
+    return () => timers.forEach((timer) => clearTimeout(timer))
+  }, [screen])
+
+  const update = (field, value) => {
+    setAnswers((current) => ({ ...current, [field]: value }))
+    setErrors((current) => ({ ...current, [field]: undefined }))
+  }
+
+  const toggle = (field, option) => {
+    setAnswers((current) => ({
+      ...current,
+      [field]: current[field].includes(option)
+        ? current[field].filter((item) => item !== option)
+        : [...current[field], option],
+    }))
+  }
+
+  const handleStep = (event) => {
+    event.preventDefault()
+    const nextErrors = validatePlanScreen(screen, answers)
+    setErrors(nextErrors)
+    if (Object.keys(nextErrors).length) {
+      event.currentTarget.querySelector('[aria-invalid="true"]')?.focus()
+      return
+    }
+    if (screen === 3) {
+      // First of the two moments data leaves the browser.
+      planRequest.current = postJSON('/api/plan', { answers, plan }).catch((error) => {
+        console.error('Revenue plan submission failed:', error)
+        return null
+      })
+      setTicked(0)
+    }
+    setScreen(screen + 1)
+  }
+
+  const handleAccess = async (event) => {
+    event.preventDefault()
+    const nextErrors = {}
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) nextErrors.email = 'Enter a valid work email.'
+    if (!consent) nextErrors.consent = 'Please agree to the privacy policy to continue.'
+    setErrors(nextErrors)
+    if (Object.keys(nextErrors).length) {
+      event.currentTarget.querySelector('[aria-invalid="true"]')?.focus()
+      return
+    }
+
+    setAccessStatus('sending')
+    try {
+      const ids = (await planRequest.current) || {}
+      await postJSON('/api/access', {
+        email: email.trim(),
+        consent,
+        answers,
+        plan,
+        contactId: ids.contactId,
+        dealId: ids.dealId,
+      })
+      setAccessStatus('idle')
+      setScreen(7)
+    } catch (error) {
+      console.error('Access request failed:', error)
+      setAccessStatus('error')
+    }
+  }
+
+  const fieldError = (field) =>
+    errors[field] ? (
+      <span className="plan-error" id={`plan-${field}-error`}>
+        {errors[field]}
+      </span>
+    ) : null
+
+  const errorProps = (field) =>
+    errors[field] ? { 'aria-invalid': 'true', 'aria-describedby': `plan-${field}-error` } : {}
+
+  return (
+    <section className="section plan-page">
+      <div className="plan-intro">
+        <Eyebrow>Revenue plan</Eyebrow>
+        <h1>{PLAN_CTA}</h1>
+        <p>Three short steps. Your tailored plan and price at the end.</p>
+      </div>
+
+      <Card className="plan-card feature-card">
+        {screen <= 3 && (
+          <form onSubmit={handleStep} noValidate>
+            <div className="plan-progress" aria-hidden="true">
+              {planFormSteps.map((label, index) => (
+                <span key={label} className={index < screen ? 'is-done' : ''} />
+              ))}
+            </div>
+            <p className="plan-step-count">Step {screen} of 3</p>
+            <h2 ref={headingRef} tabIndex={-1}>{planFormSteps[screen - 1]}</h2>
+
+            {screen === 1 && (
+              <div className="plan-fields">
+                <label>
+                  Your name
+                  <Input
+                    value={answers.name}
+                    onChange={(event) => update('name', event.target.value)}
+                    autoComplete="name"
+                    required
+                    {...errorProps('name')}
+                  />
+                  {fieldError('name')}
+                </label>
+                <label>
+                  Company
+                  <Input
+                    value={answers.company}
+                    onChange={(event) => update('company', event.target.value)}
+                    autoComplete="organization"
+                    required
+                    {...errorProps('company')}
+                  />
+                  {fieldError('company')}
+                </label>
+                <label>
+                  Website (optional)
+                  <Input
+                    value={answers.website}
+                    onChange={(event) => update('website', event.target.value)}
+                    inputMode="url"
+                    autoComplete="url"
+                    placeholder="yourcompany.co.uk"
+                    {...errorProps('website')}
+                  />
+                  {fieldError('website')}
+                </label>
+              </div>
+            )}
+
+            {screen === 2 && (
+              <div className="plan-fields">
+                <label>
+                  What do you provide?
+                  <Select
+                    value={answers.service}
+                    onChange={(event) => update('service', event.target.value)}
+                    required
+                    {...errorProps('service')}
+                  >
+                    <option value="" disabled>Choose one</option>
+                    {serviceOptions.map((option) => (
+                      <option key={option} value={option}>{option}</option>
+                    ))}
+                  </Select>
+                  {fieldError('service')}
+                </label>
+                <ChipGroup
+                  legend="Who signs your contracts? (pick any)"
+                  options={signerOptions}
+                  selected={answers.signers}
+                  onToggle={(option) => toggle('signers', option)}
+                />
+                <ChipGroup
+                  legend="Which regions do you cover? (pick any)"
+                  options={regionOptions}
+                  selected={answers.regions}
+                  onToggle={(option) => toggle('regions', option)}
+                />
+              </div>
+            )}
+
+            {screen === 3 && (
+              <div className="plan-fields">
+                <label>
+                  Average annual contract value
+                  <Select value={answers.contractValue} onChange={(event) => update('contractValue', event.target.value)}>
+                    {contractValueOptions.map(({ label }) => (
+                      <option key={label} value={label}>{label}</option>
+                    ))}
+                  </Select>
+                </label>
+                <label>
+                  New contract value to win in the next 12 months
+                  <Select value={answers.goal} onChange={(event) => update('goal', event.target.value)}>
+                    {goalOptions.map(({ label }) => (
+                      <option key={label} value={label}>{label}</option>
+                    ))}
+                  </Select>
+                </label>
+                <label>
+                  Who sells today?
+                  <Select value={answers.seller} onChange={(event) => update('seller', event.target.value)}>
+                    {sellerOptions.map((option) => (
+                      <option key={option} value={option}>{option}</option>
+                    ))}
+                  </Select>
+                </label>
+              </div>
+            )}
+
+            <div className="plan-actions">
+              {screen > 1 && (
+                <Button className="button outline-dark" onClick={() => setScreen(screen - 1)}>
+                  Back
+                </Button>
+              )}
+              <Button className="button primary" type="submit">
+                {screen === 3 ? 'Build my plan' : 'Continue'}
+              </Button>
+            </div>
+          </form>
+        )}
+
+        {screen === 4 && (
+          <div className="plan-building">
+            <h2 ref={headingRef} tabIndex={-1}>Building your plan</h2>
+            <ul className="plan-checklist" aria-live="polite">
+              {planBuildChecklist.map((item, index) => (
+                <li key={item} className={index < ticked ? 'is-done' : ''}>
+                  <span className="plan-check" aria-hidden="true" />
+                  {item}
+                  <span className="sr-only">{index < ticked ? ' (done)' : ''}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {screen === 5 && plan && (
+          <div className="plan-result">
+            <h2 ref={headingRef} tabIndex={-1}>
+              {firstName}, here's how Talvara wins {answers.company.trim()} new contracts
+            </h2>
+            <div className="plan-result-grid">
+              <div className="plan-panel">
+                <h3>Who you'll target</h3>
+                <ul>
+                  {planTargets.map((target) => (
+                    <li key={target}>{target}</li>
+                  ))}
+                </ul>
+              </div>
+              <div className="plan-panel">
+                <h3>What your goal takes</h3>
+                <dl>
+                  <div><dt>Contracts needed</dt><dd>{plan.deals}</dd></div>
+                  <div><dt>Meetings a month</dt><dd>{plan.meetingsPerMonth}</dd></div>
+                  <div><dt>Crews needed</dt><dd>{plan.crews}</dd></div>
+                </dl>
+                {plan.crews > 1 && (
+                  <p className="plan-note">
+                    Your goal needs about {plan.crews} crews. Most clients start with
+                    one and scale on proof.
+                  </p>
+                )}
+                <p className="plan-muted">
+                  Based on {answers.goal} at {answers.contractValue} a contract
+                </p>
+              </div>
+              <div className="plan-panel plan-price">
+                <h3>Your price</h3>
+                <p className="plan-price-main">
+                  Pilot: {formatGBP(planPricing.pilotTotal)} for 90 days
+                  <span>{formatGBP(planPricing.pilotMonthly)} a month, one crew</span>
+                </p>
+                <p>Then {formatGBP(planPricing.ongoingMonthlyPerCrew)} a month per crew</p>
+                <ul className="plan-included">
+                  {planPricing.included.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+                <p className="plan-muted">
+                  In-house SDR: {planPricing.inHouseAnnual} a year fully loaded,{' '}
+                  {planPricing.inHouseRamp} to first outbound
+                </p>
+              </div>
+            </div>
+            <p className="plan-how-label">How it works</p>
+            <ol className="plan-how">
+              {howSteps.map(([title], index) => (
+                <li key={title}>
+                  <span>{index + 1}</span> {title}
+                </li>
+              ))}
+            </ol>
+            <p className="plan-small-print">
+              Planning assumptions: 1 in 8 meetings becomes a contract; one crew books
+              around 12 qualified meetings a month. Confirmed on your strategy call.
+            </p>
+            <div className="plan-actions">
+              <Button className="button primary" onClick={() => setScreen(6)}>
+                Request access
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {screen === 6 && (
+          <form onSubmit={handleAccess} noValidate>
+            <h2 ref={headingRef} tabIndex={-1}>Request access</h2>
+            <div className="plan-fields">
+              <label>
+                Work email
+                <Input
+                  type="email"
+                  value={email}
+                  onChange={(event) => {
+                    setEmail(event.target.value)
+                    setErrors((current) => ({ ...current, email: undefined }))
+                  }}
+                  autoComplete="email"
+                  required
+                  {...errorProps('email')}
+                />
+                {fieldError('email')}
+              </label>
+              <label className="plan-consent">
+                <input
+                  type="checkbox"
+                  checked={consent}
+                  onChange={(event) => {
+                    setConsent(event.target.checked)
+                    setErrors((current) => ({ ...current, consent: undefined }))
+                  }}
+                  {...errorProps('consent')}
+                />
+                <span>
+                  I agree to the <Link href="/privacy-policy">privacy policy</Link>.
+                  We use your details to send your plan and arrange your briefing call.
+                </span>
+              </label>
+              {fieldError('consent')}
+            </div>
+            {accessStatus === 'error' && (
+              <p className="form-status form-status-error" role="alert">
+                That didn't send. Please try again, or email {CONTACT_EMAIL}.
+              </p>
+            )}
+            <div className="plan-actions">
+              <Button className="button outline-dark" onClick={() => setScreen(5)}>
+                Back
+              </Button>
+              <Button className="button primary" type="submit" disabled={accessStatus === 'sending'}>
+                {accessStatus === 'sending' ? 'Sending...' : 'Request access'}
+              </Button>
+            </div>
+          </form>
+        )}
+
+        {screen === 7 && (
+          <div className="plan-confirmation">
+            <h2 ref={headingRef} tabIndex={-1}>
+              <span className="plan-check is-done" aria-hidden="true" />
+              You're in, {firstName}
+            </h2>
+            <ol>
+              {planNextSteps.map(([day, detail]) => (
+                <li key={day}>
+                  <strong>{day}:</strong> {detail}
+                </li>
+              ))}
+            </ol>
+            <p className="plan-muted">We'll be in touch within one working day.</p>
+          </div>
+        )}
+      </Card>
+    </section>
+  )
+}
+
+function ChipGroup({ legend, options, selected, onToggle }) {
+  return (
+    <fieldset className="plan-chips">
+      <legend>{legend}</legend>
+      <div>
+        {options.map((option) => (
+          <button
+            type="button"
+            key={option}
+            className="plan-chip"
+            aria-pressed={selected.includes(option)}
+            onClick={() => onToggle(option)}
+          >
+            {option}
+          </button>
+        ))}
+      </div>
+    </fieldset>
   )
 }
 
